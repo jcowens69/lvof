@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { Order, ordersStore } from "@/lib/orders";
+import { createShippoOrder, shippoConfigured } from "@/lib/shippo";
 
 export const runtime = "nodejs";
 
@@ -50,6 +51,16 @@ export async function POST(req: Request) {
     };
     await store.setJSON(id, paid);
 
+    // Send it to Shippo as an order to ship. No label is bought here; that happens in Shippo by hand.
+    if (shippoConfigured()) {
+      try {
+        const shippoOrderId = await createShippoOrder(paid);
+        if (shippoOrderId) await store.setJSON(id, { ...paid, shippoOrderId });
+      } catch (e) {
+        await store.setJSON(id, { ...paid, shippoError: String(e).slice(0, 500) });
+      }
+    }
+
     // Optional: hand the paid order to Zapier (Webhooks by Zapier "Catch Hook") for the order log and emails.
     const hook = process.env.ORDER_WEBHOOK_URL;
     if (hook) {
@@ -68,6 +79,7 @@ export async function POST(req: Request) {
 function flatten(o: Order) {
   const a = o.shipTo?.address ?? {};
   return {
+    event: "paid",
     order_number: o.number,
     order_id: o.id,
     paid_at: o.paidAt,

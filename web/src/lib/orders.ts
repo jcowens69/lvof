@@ -26,6 +26,12 @@ export type Order = {
   taxCents?: number;
   customer?: { name?: string | null; email?: string | null; phone?: string | null };
   shipTo?: { name?: string | null; address?: Record<string, string | null | undefined> | null };
+  /** Shippo: the order created there (labels are bought by hand in Shippo). */
+  shippoOrderId?: string;
+  shippoError?: string;
+  /** Filled in when a label is bought in Shippo. */
+  tracking?: { number: string; url?: string; carrier?: string; labelUrl?: string; transactionId: string };
+  shippedAt?: string;
 };
 
 export const ordersStore = () => getStore({ name: "lvof-orders", consistency: "strong" });
