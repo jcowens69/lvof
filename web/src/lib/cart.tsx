@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 export type CartItem = {
   key: string;
@@ -18,6 +18,7 @@ type Cart = {
   add: (item: Omit<CartItem, "key">) => void;
   remove: (key: string) => void;
   setQty: (key: string, qty: number) => void;
+  clear: () => void;
   count: number;
   subtotal: number;
 };
@@ -40,11 +41,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try { localStorage.setItem(STORAGE, JSON.stringify(next)); } catch {}
   };
 
+  const clear = useCallback(() => {
+    setItems([]);
+    try { localStorage.removeItem(STORAGE); } catch {}
+  }, []);
+
   const value: Cart = {
     items,
     add: (item) => save([...items, { ...item, key: `${item.slug}-${Date.now()}` }]),
     remove: (key) => save(items.filter((i) => i.key !== key)),
     setQty: (key, qty) => save(items.map((i) => (i.key === key ? { ...i, qty: Math.max(1, qty) } : i))),
+    clear,
     count: items.reduce((n, i) => n + i.qty, 0),
     subtotal: items.reduce((n, i) => n + i.qty * i.price, 0),
   };

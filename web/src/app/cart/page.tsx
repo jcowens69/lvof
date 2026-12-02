@@ -1,12 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { money } from "@/lib/products";
 
 export default function CartPage() {
   const { items, remove, setQty, subtotal } = useCart();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function checkout() {
+    setError(""); setBusy(true);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ items: items.map(({ slug, variant, qty, personalization }) => ({ slug, variant, qty, personalization })) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.error || "Checkout isn't available right now. Please try again.");
+      window.location.href = data.url;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Checkout isn't available right now. Please try again.");
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 pt-12">
@@ -51,10 +70,11 @@ export default function CartPage() {
           <aside className="rounded-2xl border border-line bg-surface p-6 lg:sticky lg:top-24">
             <div className="flex justify-between font-semibold"><span>Subtotal</span><span>{money(subtotal)}</span></div>
             <p className="text-sm text-muted mt-2">Shipping and tax are calculated at checkout.</p>
-            <button className="btn btn-primary w-full mt-6 opacity-60 cursor-not-allowed" disabled title="Checkout is being connected">
-              Checkout
+            <button className="btn btn-primary w-full mt-6" onClick={checkout} disabled={busy}>
+              {busy ? "Opening secure checkout..." : "Checkout"}
             </button>
-            <p className="text-xs text-muted mt-3 text-center">Secure checkout (Stripe) and live shipping rates are being connected next.</p>
+            {error && <p className="text-sm text-[#ff9b9b] mt-3" role="alert">{error}</p>}
+            <p className="text-xs text-muted mt-3 text-center">Secure checkout by Stripe. All sales are final.</p>
           </aside>
         </div>
       )}
